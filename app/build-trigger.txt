@@ -1,0 +1,1 @@
+Build trigger for the Uphill Rush 5 offline APK workflow.
