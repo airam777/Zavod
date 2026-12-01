@@ -1,0 +1,82 @@
+name: Build Uphill Rush 5 Offline APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'app/**'
+      - '*.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/build-apk.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Download and normalize original SWF
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL 'https://raw.githubusercontent.com/airam777/Zavod/74c8ccffe3d6cb111de1d04433af676912f5dd0a/uphill-rush-5.swf' -o /tmp/original.swf
+          python3 - <<'PY'
+          import struct, zlib
+          src='/tmp/original.swf'
+          dst='app/src/main/assets/uphill-rush-5.swf'
+          data=open(src,'rb').read()
+          if len(data)<8:
+              raise SystemExit('SWF file is too small')
+          sig=data[:3]
+          version=data[3]
+          declared=struct.unpack('<I',data[4:8])[0]
+          if declared<8:
+              raise SystemExit(f'Invalid SWF declared length: {declared}')
+          if sig==b'CWS':
+              dec=zlib.decompressobj()
+              body=dec.decompress(data[8:])
+              if len(body)<declared-8:
+                  body+=dec.flush()
+              if len(body)<declared-8:
+                  raise SystemExit(f'SWF body truncated: expected {declared-8}, got {len(body)}')
+              body=body[:declared-8]
+              out=b'FWS'+bytes([version])+struct.pack('<I',declared)+body
+          elif sig==b'FWS':
+              out=data[:declared]
+              if len(out)!=declared:
+                  raise SystemExit('Uncompressed SWF is truncated')
+          elif sig==b'ZWS':
+              raise SystemExit('LZMA-compressed ZWS is not supported by this normalizer')
+          else:
+              raise SystemExit(f'Unknown SWF signature: {sig!r}')
+          open(dst,'wb').write(out)
+          print(f'Source: {sig.decode()} v{version}, {len(data)} bytes; packaged: FWS, {len(out)} bytes')
+          PY
+          file app/src/main/assets/uphill-rush-5.swf
+      - name: Download official Ruffle self-hosted web player
+        run: |
+          mkdir -p app/src/main/assets/ruffle
+          curl -fL 'https://github.com/ruffle-rs/ruffle/releases/download/v0.8.0/ruffle-0.8.0-web-selfhosted.zip' -o /tmp/ruffle.zip
+          unzip -o /tmp/ruffle.zip -d /tmp/ruffle-package
+          RUFFLE_JS="$(find /tmp/ruffle-package -type f -name 'ruffle.js' | head -n 1)"
+          RUFFLE_WASM="$(find /tmp/ruffle-package -type f -name '*.wasm' | head -n 1)"
+          test -n "$RUFFLE_JS"
+          test -n "$RUFFLE_WASM"
+          cp "$RUFFLE_JS" app/src/main/assets/ruffle/ruffle.js
+          cp "$RUFFLE_WASM" app/src/main/assets/ruffle/
+          ls -lh app/src/main/assets/ruffle/
+      - name: Build offline APK
+        run: gradle assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Uphill-Rush-5-Offline-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
