@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07131c">
+<title>Uphill Rush 5</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07131c;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+ruffle-player{width:100vw;height:100vh;touch-action:none}
+#status{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#07131c;color:#fff}
+#controls{position:absolute;inset:0;z-index:10;pointer-events:none;display:none}
+.pad{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));display:grid;gap:7px;pointer-events:auto}
+#drive{left:max(12px,env(safe-area-inset-left));grid-template-columns:repeat(3,clamp(48px,7vw,68px));grid-template-rows:repeat(2,clamp(43px,6vw,58px))}
+#actions{right:max(12px,env(safe-area-inset-right));grid-template-columns:repeat(2,clamp(58px,8vw,78px));grid-template-rows:repeat(2,clamp(48px,7vw,64px))}
+.ctrl{border:2px solid #d5f4ffb8;border-radius:15px;background:#092d45d9;color:#fff;font-size:clamp(18px,3vw,26px);font-weight:900;box-shadow:0 3px 12px #0008;touch-action:none;user-select:none;-webkit-user-select:none}
+.ctrl:active,.ctrl.pressed{background:#087da8;transform:scale(.96)}
+#drive [data-key="ArrowLeft"]{grid-column:1;grid-row:2}
+#drive [data-key="ArrowDown"]{grid-column:2;grid-row:2}
+#drive [data-key="ArrowRight"]{grid-column:3;grid-row:2}
+#drive [data-key="ArrowUp"]{grid-column:2;grid-row:1}
+#actions [data-key="Space"]{grid-column:1;grid-row:1/3;background:#12658a}
+#actions [data-key="KeyX"]{grid-column:2;grid-row:1/3;background:#a64d13;border-color:#ffe0a0}
+#hint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:11;padding:6px 10px;border-radius:10px;background:#00121caa;font-size:11px;white-space:nowrap;pointer-events:none}
+@media (max-height:420px){#drive,#actions{bottom:5px}.pad{gap:4px}#hint{top:3px}}
+</style>
+</head>
+<body>
+<div id="status">Načítavam Uphill Rush 5…</div>
+<div id="game"></div>
+<div id="controls">
+ <div id="hint">ŠÍPKY – jazda a balans · SKOK · TURBO</div>
+ <div id="drive" class="pad">
+  <button class="ctrl" data-key="ArrowUp" aria-label="Zrýchliť">▲</button>
+  <button class="ctrl" data-key="ArrowLeft" aria-label="Nakloniť dozadu">◀</button>
+  <button class="ctrl" data-key="ArrowDown" aria-label="Spiatočka">▼</button>
+  <button class="ctrl" data-key="ArrowRight" aria-label="Nakloniť dopredu">▶</button>
+ </div>
+ <div id="actions" class="pad">
+  <button class="ctrl" data-key="Space" aria-label="Skok">SKOK</button>
+  <button class="ctrl" data-key="KeyX" aria-label="Turbo">TURBO</button>
+ </div>
+</div>
+<script>
+window.RufflePlayer=window.RufflePlayer||{};
+window.RufflePlayer.config={publicPath:"ruffle/",autoplay:"on",unmuteOverlay:"visible",contextMenu:false,letterbox:"on",warnOnUnsupportedContent:false,showSwfDownload:false};
+</script>
+<script src="ruffle/ruffle.js"></script>
+<script>
+(async function(){
+ const status=document.getElementById('status'), controls=document.getElementById('controls');
+ if(!window.RufflePlayer){status.textContent='Prehrávač sa nenašiel.';return;}
+ try{
+  const player=window.RufflePlayer.newest().createPlayer();
+  player.style.width='100%';player.style.height='100%';player.tabIndex=0;
+  document.getElementById('game').appendChild(player);
+  await player.ruffle().load('uphill-rush-5.swf');
+  status.remove();controls.style.display='block';
+  const keyCodes={ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Space:32,KeyX:88};
+  function send(code,type){
+   const key=code==='Space'?' ':code.startsWith('Arrow')?({ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'}[code]):'x';
+   const n=keyCodes[code];
+   try{player.focus();}catch(e){}
+   const ev=new KeyboardEvent(type,{key,code,keyCode:n,which:n,bubbles:true,cancelable:true,composed:true});
+   try{Object.defineProperty(ev,'keyCode',{get:()=>n});Object.defineProperty(ev,'which',{get:()=>n});}catch(e){}
+   player.dispatchEvent(ev);
+  }
+  document.querySelectorAll('[data-key]').forEach(button=>{
+   const code=button.dataset.key;let down=false;
+   const press=e=>{e.preventDefault();if(down)return;down=true;button.classList.add('pressed');send(code,'keydown');};
+   const release=e=>{e.preventDefault();if(!down)return;down=false;button.classList.remove('pressed');send(code,'keyup');};
+   button.addEventListener('pointerdown',press);button.addEventListener('pointerup',release);
+   button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+   button.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('.ctrl.pressed').forEach(b=>{send(b.dataset.key,'keyup');b.classList.remove('pressed');});});
+ }catch(e){status.textContent='Hru sa nepodarilo spustiť: '+(e&&e.message?e.message:e);}
+})();
+</script>
+</body>
+</html>
